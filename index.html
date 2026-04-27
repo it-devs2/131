@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>CashFlow</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+</head>
+
+<body>
+    <!-- Top Progress Bar -->
+    <div id="top-progress-bar" class="top-progress-bar"></div>
+    <!-- Global Loader -->
+    <div id="global-loader" class="global-loader hidden">
+        <div class="loader-content">
+            <div class="loader-spinner"></div>
+            <h2>กำลังดึงข้อมูล...</h2>
+        </div>
+    </div>
+
+    <div class="app-layout">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar-nav">
+            <div class="sidebar-brand">
+                <div class="brand-logo">💰</div>
+                <span>CASHFLOW</span>
+            </div>
+            <nav class="nav-links">
+                <a href="#" class="nav-link active" onclick="switchView('dashboard')">
+                    <span class="nav-icon">🏠</span> Dashboard
+                </a>
+                <a href="#" class="nav-link" onclick="switchView('analytics')">
+                    <span class="nav-icon">📊</span> Analytics & Graphs
+                </a>
+                <a href="#" class="nav-link" onclick="switchView('banks')">
+                    <span class="nav-icon">🏦</span> Bank Balances
+                </a>
+            </nav>
+            <div class="sidebar-footer" style="padding: 20px; display: flex; flex-direction: column; gap: 10px;">
+
+                <button class="btn-refresh-sidebar" onclick="refreshData()">🔄 <span class="refresh-text">Refresh
+                        Data</span></button>
+                <div id="last-sync-time"
+                    style="font-size: 11px; color: var(--text-muted); text-align: center; margin-top: 5px; opacity: 0.8;">
+                </div>
+            </div>
+        </aside>
+
+        <div class="dashboard-container">
+            <!-- คอนเทนเนอร์ฝั่งซ้าย (Header + Main Content) -->
+            <div class="main-column-container">
+                <!-- Header -->
+                <header class="dashboard-header">
+                    <div class="header-top-row">
+                        <div class="header-title-section">
+                            <h1>CashFlow Dashboard</h1>
+                            <p class="header-subtitle" id="last-sync-time-header">อัปเดตล่าสุด: --:--</p>
+                        </div>
+                    </div>
+                    <div class="header-left">
+                        <div class="header-filters" id="header-filters">
+                            <div class="hfilter-group">
+                                <label>🔍 เจ้าหนี้</label>
+                                <div class="multi-select-wrapper">
+                                    <div class="search-trigger-box">
+                                        <div class="input-ghost-wrapper">
+                                            <input type="text" id="filter-creditor-search"
+                                                placeholder="ค้นหาเจ้าหนี้..." autocomplete="off">
+                                            <span id="creditor-ghost-text" class="ghost-text"></span>
+                                        </div>
+                                        <span id="creditor-selected-count" class="selected-badge">ทั้งหมด</span>
+                                    </div>
+                                    <div class="ms-dropdown" id="creditor-dropdown">
+                                        <div class="ms-actions">
+                                            <div class="ms-action-btn" id="btn-ms-select-all">✅ เลือกทั้งหมด</div>
+                                            <div class="ms-action-btn" id="btn-ms-clear">❌ ล้าง</div>
+                                        </div>
+                                        <div class="ms-list" id="creditor-suggestions">
+                                            <!-- Suggestions injected by JS -->
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="hfilter-group">
+                                <label for="filter-category">🗂️ หมวดหมู่</label>
+                                <select id="filter-category">
+                                    <option value="All">ทั้งหมด</option>
+                                </select>
+                            </div>
+                            <div class="hfilter-group">
+                                <label for="filter-group">👥 กลุ่ม</label>
+                                <select id="filter-group">
+                                    <option value="All">ทั้งหมด</option>
+                                </select>
+                            </div>
+                            <div class="hfilter-group">
+                                <label for="filter-party-type">📑 ประเภท</label>
+                                <select id="filter-party-type">
+                                    <option value="All">ทั้งหมด</option>
+                                    <option value="Vendor">Expense (รายจ่าย)</option>
+                                    <option value="Customer">Income (รายรับ)</option>
+                                </select>
+                            </div>
+                            <div class="hfilter-group">
+                                <label for="filter-day">📅 วัน</label>
+                                <select id="filter-day">
+                                    <option value="All">ทั้งหมด</option>
+                                </select>
+                            </div>
+                            <div class="hfilter-group">
+                                <label for="filter-month">🗓️ เดือน</label>
+                                <select id="filter-month">
+                                    <option value="All">ทั้งหมด</option>
+                                </select>
+                            </div>
+                            <div class="hfilter-group">
+                                <label for="filter-year">📆 ปี</label>
+                                <select id="filter-year">
+                                    <option value="All">ทั้งหมด</option>
+                                </select>
+                            </div>
+                            <button id="btn-reset-filters" class="btn-reset">↺ รีเซ็ต</button>
+                        </div>
+                    </div>
+                </header>
+
+
+                <!-- MAIN CONTENT AREA (CENTER) -->
+                <main class="dashboard-main">
+                    <!-- Summary Cards Row 1 (Actuals) -->
+                    <section id="view-summary-actual" class="summary-cards">
+                        <div class="card glass income-card">
+                            <h3>Income (Actual)</h3>
+                            <p id="income-actual" class="amount">0.00</p>
+                            <button class="btn-detail" onclick="openDetailModal('income-actual')">📋 รายละเอียด</button>
+                        </div>
+                        <div class="card glass expense-card">
+                            <h3>Expense (Actual)</h3>
+                            <p id="expense-actual" class="amount">0.00</p>
+                            <button class="btn-detail" onclick="openDetailModal('expense-actual')">📋
+                                รายละเอียด</button>
+                        </div>
+                        <div class="card glass" style="border-style: solid; border-color: rgba(245, 158, 11, 0.4);">
+                            <h3 style="color: #f59e0b;">Selected Balance</h3>
+                            <p id="selected-balance" class="amount" style="color: #f59e0b;">0.00</p>
+                        </div>
+                    </section>
+
+                    <!-- Summary Cards Row 2 (Plans) -->
+                    <section id="view-summary-plan" class="summary-cards">
+                        <div class="card glass plan-card">
+                            <h3>Income (Plan)</h3>
+                            <p id="income-plan" class="amount">0.00</p>
+                            <button class="btn-detail" onclick="openDetailModal('income-plan')">📋 รายละเอียด</button>
+                        </div>
+                        <div class="card glass plan-card expense-plan-card">
+                            <h3>Expense (Plan)</h3>
+                            <p id="expense-plan" class="amount">0.00</p>
+                            <button class="btn-detail" onclick="openDetailModal('expense-plan')">📋 รายละเอียด</button>
+                        </div>
+                        <div class="card glass plan-card net-plan-card"
+                            style="border-style: solid; border-color: rgba(56, 189, 248, 0.4);">
+                            <h3 style="color: var(--primary);">Net Balances</h3>
+                            <p id="net-plan" class="amount">0.00</p>
+                        </div>
+                    </section>
+
+                    <!-- Charts Area -->
+                    <section id="view-charts" class="charts-section glass" style="margin-top: 25px;">
+                        <h2 class="section-title">Financial Overview</h2>
+                        <div id="comparison-chart"></div>
+                    </section>
+
+                    <!-- Analysis Section (Entity Breakdown) -->
+                    <section id="view-analysis" class="charts-section glass" style="margin-top: 25px;">
+                        <div
+                            style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                            <h2 class="section-title" style="margin:0;">Analysis</h2>
+                            <button id="btn-tc-toggle" onclick="toggleTransactionAmounts()" class="btn-reset"
+                                style="padding: 5px 12px; font-size: 11px;">🔒 ซ่อนยอดเงิน</button>
+                        </div>
+
+                        <!-- Pro Analysis Toolbar (New Horizontal Design) -->
+                        <div class="analysis-toolbar glass">
+                            <div class="toolbar-left">
+                                <div class="toolbar-item">
+                                    <span class="toolbar-label">🔎 Type</span>
+                                    <div class="toolbar-select-wrap">
+                                        <select id="tc-filter-type" onchange="updateTransactionChart()">
+                                            <option value="All">ทั้งหมด</option>
+                                            <option value="income">รายรับ (Income)</option>
+                                            <option value="expense">รายจ่าย (Expense)</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div class="toolbar-divider"></div>
+
+                                <div class="toolbar-item">
+                                    <div class="multi-select-wrapper" id="tc-category-dropdown">
+                                        <div class="toolbar-trigger" id="btn-tc-category-dropdown">
+                                            <span class="toolbar-label" style="margin-right:8px; padding:0;">📁
+                                                Category</span>
+                                            <span id="tc-category-selected-text">ทั้งหมด</span>
+                                            <i class="chevron">▼</i>
+                                        </div>
+                                        <div class="autocomplete-dropdown" style="width: 250px;">
+                                            <div class="dropdown-header">
+                                                <input type="text" id="filter-tc-category-search"
+                                                    placeholder="ค้นหาหมวดหมู่..." autocomplete="off">
+                                            </div>
+                                            <div class="ms-actions">
+                                                <button id="btn-tc-cat-select-all">เลือกทั้งหมด</button>
+                                                <button id="btn-tc-cat-clear">ล้างค่า</button>
+                                            </div>
+                                            <div id="tc-category-suggestions" class="autocomplete-suggestions"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="toolbar-divider"></div>
+
+                                <div class="toolbar-item">
+                                    <span class="toolbar-label">📅 Period</span>
+                                    <div class="toolbar-group">
+                                        <div class="toolbar-select-wrap small">
+                                            <select id="tc-filter-month" onchange="updateTransactionChart()">
+                                                <option value="All">เดือน</option>
+                                            </select>
+                                        </div>
+                                        <div class="toolbar-select-wrap small">
+                                            <select id="tc-filter-year" onchange="updateTransactionChart()">
+                                                <option value="All">ปี</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="toolbar-right">
+                                <button onclick="resetTcFilters()" class="btn-toolbar-reset" title="รีเซ็ตตัวกรอง">
+                                    <span class="icon">↺</span> Reset
+                                </button>
+                            </div>
+                        </div>
+                        <div id="transaction-chart"></div>
+                    </section>
+
+                    <!-- NEW: Monthly Summary Section -->
+                    <section id="monthly-summary-section" class="content-section card" style="margin-top: 24px;">
+                        <div class="section-header">
+                            <div class="section-header-left">
+                                <span class="header-bar"></span>
+                                <h2>📅 สรุปยอดรายเดือน (Monthly Summary)</h2>
+                            </div>
+                            <div class="header-actions" style="display:flex; gap:10px; align-items:center;">
+                                <div class="toolbar-select-wrap">
+                                    <select id="ms-filter-category" onchange="renderMonthlySummaryTable()">
+                                        <option value="All">ทุกหมวดหมู่ (All)</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="monthly-summary-container">
+                            <table id="monthly-summary-table" class="ms-table">
+                                <thead>
+                                    <tr>
+                                        <th>Category</th>
+                                        <th>ม.ค.</th>
+                                        <th>ก.พ.</th>
+                                        <th>มี.ค.</th>
+                                        <th>เม.ย.</th>
+                                        <th>พ.ค.</th>
+                                        <th>มิ.ย.</th>
+                                        <th>ก.ค.</th>
+                                        <th>ส.ค.</th>
+                                        <th>ก.ย.</th>
+                                        <th>ต.ค.</th>
+                                        <th>พ.ย.</th>
+                                        <th>ธ.ค.</th>
+                                        <th class="col-total">รวม (Total)</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="monthly-summary-body">
+                                    <!-- Rendered by JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                </main>
+            </div> <!-- End main-column-container -->
+
+            <!-- SIDE FEED (RIGHT) - ขวาสุดติดขอบบนยาวลงมา -->
+            <aside id="view-recent" class="right-sidebar">
+                <!-- ยอดเงินรวม (อยู่ด้านบนสุดของแถบรายการ) -->
+                <div class="header-main-balance sidebar-balance-card">
+                    <div class="balance-label">AVAILABLE BALANCE</div>
+                    <div class="balance-value">
+                        <span class="currency">฿</span>
+                        <span id="available-balance">0.00</span>
+                    </div>
+                </div>
+
+                <!-- Bank Balances Header with Total Badge -->
+                <div class="sidebar-bank-header">
+                    <div class="sidebar-bank-header-left">
+                        <span class="sidebar-bank-bar"></span>
+                        <h2 class="sidebar-bank-title">Bank Balances</h2>
+                    </div>
+                    <div class="sidebar-bank-total-badge">
+                        Total: <span id="bank-total-available">0.00</span>
+                    </div>
+                </div>
+
+                <!-- Bank Balances Container (Vertical, 1 card per row) -->
+                <div id="bank-balances-container" class="sidebar-bank-container">
+                    <!-- Bank cards injected by JS -->
+                </div>
+            </aside>
+        </div>
+
+        <!-- Modals -->
+        <div id="detail-modal" class="modal-overlay" onclick="closeDetailModal(event)">
+            <div class="modal-box">
+
+                <!-- === MODAL HEADER === -->
+                <div class="modal-header">
+                    <div class="modal-header-left">
+                        <div class="modal-tabs">
+                            <button id="btn-modal-tab-list" class="modal-tab active" onclick="switchModalTab('list')">
+                                <span class="tab-icon">☰</span> รายการ
+                            </button>
+                            <button id="btn-modal-tab-bank" class="modal-tab" onclick="switchModalTab('bank')">
+                                <span class="tab-icon">🏦</span> Bank
+                            </button>
+                        </div>
+                        <div class="modal-title-block">
+                            <h2 id="modal-title" class="modal-title-text">-</h2>
+                            <span id="modal-row-count" class="modal-count-badge">0 รายการ</span>
+                        </div>
+                    </div>
+                    <div class="modal-header-right">
+                        <button onclick="exportModalPdf('detail')" class="btn-pdf-export">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2.5">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                                <polyline points="14 2 14 8 20 8" />
+                                <line x1="16" y1="13" x2="8" y2="13" />
+                                <line x1="16" y1="17" x2="8" y2="17" />
+                                <polyline points="10 9 9 9 8 9" />
+                            </svg>
+                            ส่งออก PDF
+                        </button>
+                        <button class="modal-close-btn" onclick="closeDetailModal(null, true)">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2.5">
+                                <line x1="18" y1="6" x2="6" y2="18" />
+                                <line x1="6" y1="6" x2="18" y2="18" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- === MODAL CONTROLS === -->
+                <div class="modal-controls">
+                    <div class="modal-search-wrap">
+                        <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none"
+                            stroke="currentColor" stroke-width="2.5">
+                            <circle cx="11" cy="11" r="8" />
+                            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                        </svg>
+                        <input type="text" id="modal-search" placeholder="ค้นหารายการ..." oninput="filterModalTable()">
+                    </div>
+                    <div class="modal-view-toggle">
+                        <button id="btn-view-all" class="btn-toggle active" onclick="updateModalView('all')">
+                            รายการทั้งหมด
+                        </button>
+                        <button id="btn-view-group" class="btn-toggle" onclick="updateModalView('group')">
+                            สรุปตามหมวดหมู่
+                        </button>
+                    </div>
+                </div>
+
+                <!-- === LIST VIEW === -->
+                <div id="modal-content-list" class="modal-content-area">
+                    <div class="modal-table-wrap" id="modal-table-container">
+                        <table id="modal-table">
+                            <thead id="modal-table-head"></thead>
+                            <tbody id="modal-table-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- === BANK SUMMARY VIEW === -->
+                <div id="modal-content-bank" class="modal-content-area" style="display: none;">
+                    <div id="modal-bank-summary-container" class="bank-summary-grid"></div>
+                </div>
+
+                <!-- === MODAL FOOTER === -->
+                <div class="modal-footer">
+                    <div class="modal-footer-left">
+                        <span id="modal-total-amount" class="modal-total-text">ยอดรวม: <span
+                                class="total-value">฿0.00</span></span>
+                    </div>
+                    <div class="modal-footer-right">
+                        <span class="footer-hint">💡 กดที่แถวเพื่อดูรายละเอียด</span>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <div id="bank-detail-modal" class="modal-overlay" onclick="closeBankDetailModal(event)">
+            <div class="modal-box bank-modal-box">
+                <div class="modal-header">
+                    <div class="modal-header-left">
+                        <h2 class="modal-title" id="bank-modal-title">รายละเอียดธนาคาร</h2>
+                        <span class="modal-row-count" id="bank-modal-row-count">0 รายการ</span>
+                    </div>
+                    <div class="modal-header-actions">
+                        <button class="btn-export-pdf" onclick="exportModalPdf('bank')">💾 PDF</button>
+                        <button class="modal-close" onclick="closeBankDetailModal(null, true)">×</button>
+                    </div>
+                </div>
+
+                <div class="modal-controls">
+                    <div class="modal-view-toggle">
+                        <button id="btn-bank-view-all" class="btn-toggle active"
+                            onclick="updateBankModalView('all')">รายการทั้งหมด</button>
+                        <button id="btn-bank-view-group" class="btn-toggle"
+                            onclick="updateBankModalView('group')">สรุปตามหมวดหมู่</button>
+                    </div>
+                </div>
+
+                <div class="modal-table-container">
+                    <table class="modal-table" id="bank-modal-table">
+                        <thead id="bank-modal-table-head"></thead>
+                        <tbody id="bank-modal-table-body"></tbody>
+                    </table>
+                </div>
+
+                <div class="modal-footer">
+                    <div id="bank-modal-totals" class="modal-total">ยอดรวม: <span>฿0.00</span></div>
+                </div>
+            </div>
+        </div>
+
+        <script src="script.js"></script>
+</body>
+
+</html>
